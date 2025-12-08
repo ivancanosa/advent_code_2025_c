@@ -3,12 +3,11 @@
 #include <stdint.h>
 #include <string.h>
 
-#define MAXLINE 1024  
+#define MAXLINE  1024  
+#define EMPTY    '.'
+#define SPLITTER '^'
 
 typedef uint64_t u64;
-
-#define EMPTY '.'
-#define SPLITTER '^'
 
 int fgetline(char *s, FILE *file, int limit) {
     int c;
