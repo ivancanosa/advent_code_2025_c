@@ -3,10 +3,12 @@
 #include <stdint.h>
 #include <assert.h>
 #include <math.h>
+#include <inttypes.h>
 
 #define SWAP(a,b) do { __typeof__(a) _a = (a); (a) = (b); (b) = _a; } while(0);
 
 typedef uint64_t u64;
+typedef int64_t  i64;
 
 int fgetline(char *s, FILE *file, int limit) {
     int c;
@@ -95,19 +97,17 @@ void list_merge(list *dst, list *src) {
     }
 }
 
-// returns new size
-int insert_inorder(distance_node *distances, distance_node n, int size, int maxdistances) {
+int insert(distance_node *distances, distance_node n, int size, int maxdistances) {
     assert(size <= maxdistances);
+    distances[size] = n;
+    return size + 1;
+}
 
-    int i = 0;
-    for (; i < maxdistances && i < size && distances[i].dist < n.dist; i++);
+int dist_cmp(const void *lhs, const void *rhs) {
+    const distance_node *n_lhs = (distance_node *) lhs;
+    const distance_node *n_rhs = (distance_node *) rhs;
 
-    while (i < maxdistances && i <= size) {
-        SWAP(n, distances[i]);
-        i++;
-    }
-
-    return i;
+    return n_lhs->dist - n_rhs->dist;
 }
 
 int add_connection(list *circuits, distance_node dist, int circuit_count, int maxc) {
@@ -164,25 +164,26 @@ u64 compute_largest_circuits(list *circuits, int circuit_cout) {
     return result;
 }
 
-// 1188 too low
 int main() {
     FILE *file = fopen("input", "r");
 
     int nlines = getnlines(file);
     vec3 *points = (vec3 *)malloc(nlines * sizeof(vec3));
 
+    // each point is its own circuit
     list *circuits = (list *)malloc(nlines * sizeof(list));
-    int circuit_count = 0;
+    int circuit_count = nlines;
 
-    // Is this size right?
-    int maxdistances = nlines;
+    int maxdistances = nlines * nlines;
     distance_node *distances = (distance_node *)malloc(maxdistances * sizeof(distance_node));
     int distances_count = 0;
 
     // Parse data
     int x, y, z;
-    for (vec3 *p = points; fscanf(file, "%d,%d,%d", &x, &y, &z) == 3; p++) {
-        *p = (vec3){.x = x, .y = y, .z = z};
+    for (int i = 0; fscanf(file, "%d,%d,%d", &x, &y, &z) == 3; i++) {
+        points[i] = (vec3){.x = x, .y = y, .z = z};
+        list_create(&circuits[i], nlines);
+        list_add(&circuits[i], i);
     }
 
     // Compute distances
@@ -191,9 +192,10 @@ int main() {
             distance_node dist = (distance_node) {
                 .p0 = i, .p1 = j, .dist = distance(points[i], points[j])
             };
-            distances_count = insert_inorder(distances, dist, distances_count, maxdistances);
+            distances_count = insert(distances, dist, distances_count, maxdistances);
         }
     }
+    qsort(distances, distances_count, sizeof(distance_node), dist_cmp);
 
     // Compute exercise 1
     for (int i = 0; i < nlines; i++) {
@@ -201,6 +203,19 @@ int main() {
     }
     u64 result = compute_largest_circuits(circuits, circuit_count);
     printf("ex1: %lu\n", result);
+
+    // Compute exercise 2
+    int i = nlines;
+    distance_node last_dist;
+    while (circuit_count > 1) {
+        last_dist = distances[i];
+        circuit_count = add_connection(circuits, distances[i], circuit_count, nlines);
+        i++;
+    }
+    vec3 p0 = points[last_dist.p0];
+    vec3 p1 = points[last_dist.p1];
+    i64 d = (i64)p0.x * p1.x;
+    printf("ex2: %" PRId64 "\n", d);
 
     // free
     for (int i = 0; i < circuit_count; i++) {
