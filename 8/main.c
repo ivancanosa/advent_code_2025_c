@@ -2,7 +2,6 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include <assert.h>
-#include <math.h>
 #include <inttypes.h>
 
 #define SWAP(a,b) do { __typeof__(a) _a = (a); (a) = (b); (b) = _a; } while(0);
@@ -43,7 +42,7 @@ float distance(vec3 p0, vec3 p1) {
     float dx = (float)p1.x - p0.x;
     float dy = (float)p1.y - p0.y;
     float dz = (float)p1.z - p0.z;
-    return sqrt(dx*dx + dy*dy + dz*dz);
+    return dx*dx + dy*dy + dz*dz;
 }
 
 typedef struct {
@@ -104,10 +103,11 @@ int insert(distance_node *distances, distance_node n, int size, int maxdistances
 }
 
 int dist_cmp(const void *lhs, const void *rhs) {
-    const distance_node *n_lhs = (distance_node *) lhs;
-    const distance_node *n_rhs = (distance_node *) rhs;
-
-    return n_lhs->dist - n_rhs->dist;
+    const distance_node *a = lhs;
+    const distance_node *b = rhs;
+    if (a->dist < b->dist) return -1;
+    if (a->dist > b->dist) return 1;
+    return 0;
 }
 
 int add_connection(list *circuits, distance_node dist, int circuit_count, int maxc) {
@@ -170,9 +170,8 @@ int main() {
     int nlines = getnlines(file);
     vec3 *points = (vec3 *)malloc(nlines * sizeof(vec3));
 
-    // each point is its own circuit
     list *circuits = (list *)malloc(nlines * sizeof(list));
-    int circuit_count = nlines;
+    int circuit_count = 0;
 
     int maxdistances = nlines * nlines;
     distance_node *distances = (distance_node *)malloc(maxdistances * sizeof(distance_node));
@@ -182,8 +181,6 @@ int main() {
     int x, y, z;
     for (int i = 0; fscanf(file, "%d,%d,%d", &x, &y, &z) == 3; i++) {
         points[i] = (vec3){.x = x, .y = y, .z = z};
-        list_create(&circuits[i], nlines);
-        list_add(&circuits[i], i);
     }
 
     // Compute distances
@@ -207,7 +204,7 @@ int main() {
     // Compute exercise 2
     int i = nlines;
     distance_node last_dist;
-    while (circuit_count > 1) {
+    while (circuits[0].size != nlines) {
         last_dist = distances[i];
         circuit_count = add_connection(circuits, distances[i], circuit_count, nlines);
         i++;

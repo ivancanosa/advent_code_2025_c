@@ -1,8 +1,11 @@
 run: main
 	@ ./main
 
+valgrind: main
+	@ valgrind --leak-check=full --show-leak-kinds=all ./main
+
 main: main.c
-	@ tcc -lm -g main.c -o main
+	@ gcc -g main.c -o main
 
 clean:
 	@ rm -rf main
